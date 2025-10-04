@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unico Kitchen</title>
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      background: #fff8f5;
+      color: #333;
+    }
+    header {
+      background-color: #ff6f3c;
+      color: white;
+      text-align: center;
+      padding: 15px;
+      font-size: 1.8rem;
+      letter-spacing: 1px;
+      font-weight: bold;
+      border-bottom: 5px solid #ffb347;
+    }
+    .container {
+      padding: 20px;
+      max-width: 900px;
+      margin: auto;
+    }
+    .login-box {
+      background: #fff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      text-align: center;
+    }
+    input {
+      width: 80%;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 1rem;
+    }
+    button {
+      background-color: #ff6f3c;
+      border: none;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      margin: 10px;
+    }
+    button:hover {
+      background-color: #ff8f56;
+    }
+    nav {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 20px;
+    }
+    nav button {
+      flex: 1;
+      margin: 5px;
+      background-color: #ffb347;
+      color: #222;
+    }
+    .hidden {
+      display: none;
+    }
+    .card {
+      background: #fff;
+      padding: 20px;
+      margin: 15px 0;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .recipe-img {
+      width: 100%;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>🍳 Unico Kitchen</header>
+
+  <div class="container">
+    <div id="loginSection" class="login-box">
+      <h2>Enter Your Unique Code</h2>
+      <input type="text" id="studentCode" placeholder="Enter code e.g. UNI01X8" />
+      <button onclick="login()">Login</button>
+    </div>
+
+    <div id="dashboard" class="hidden">
+      <h2 id="studentName"></h2>
+      <p>Available Tokens: <span id="tokenCount">0</span></p>
+
+      <nav>
+        <button onclick="showTab('recipes')">Recipes</button>
+        <button onclick="showTab('fridge')">Fridge</button>
+        <button onclick="showTab('shop')">Shop</button>
+      </nav>
+
+      <div id="recipes" class="tabContent"></div>
+      <div id="fridge" class="tabContent hidden">
+        <h3>Your Fridge</h3>
+        <div id="fridgeList">No items yet</div>
+      </div>
+      <div id="shop" class="tabContent hidden">
+        <h3>Shop Offers</h3>
+        <div id="shopList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbw4-yCldVQIXCSJMcazj0u---zb8Wna1FqnuXDJyyrTV2em-aOeKRUdCxlWN_mCQW5x/exec";
+    let student = null;
+
+    async function login() {
+      const code = document.getElementById("studentCode").value.trim();
+      if (!code) return alert("Enter your student code first!");
+
+      const res = await fetch(`${GAS_WEBAPP_URL}?action=getStudents`);
+      const data = await res.json();
+      const found = data.find(s => s.Code === code);
+
+      if (!found) {
+        alert("Invalid code. Try again!");
+        return;
+      }
+
+      student = found;
+      document.getElementById("loginSection").classList.add("hidden");
+      document.getElementById("dashboard").classList.remove("hidden");
+      document.getElementById("studentName").innerText = `👋 Welcome, ${student.Name}`;
+      document.getElementById("tokenCount").innerText = student.Tokens;
+      loadRecipes();
+      loadShop();
+    }
+
+    async function loadRecipes() {
+      const res = await fetch(`${GAS_WEBAPP_URL}?action=getRecipes`);
+      const recipes = await res.json();
+      const container = document.getElementById("recipes");
+      container.innerHTML = "<h3>Available Recipes</h3>";
+
+      recipes.forEach(r => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <img src="${r.Image}" alt="${r.Name}" class="recipe-img" />
+          <h4>${r.Name}</h4>
+          <p>⏱ ${r["Time (mins)"]} mins • 🧭 ${r.Category}</p>
+          <button onclick="cookRecipe('${r.Name}')">Cook Now</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function loadShop() {
+      const res = await fetch(`${GAS_WEBAPP_URL}?action=getShop`);
+      const shop = await res.json();
+      const container = document.getElementById("shopList");
+      container.innerHTML = "";
+
+      shop.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <h4>${item.Item}</h4>
+          <p>💰 KES ${item.Price} — <b>${item.Offer}% Off</b></p>
+          <button onclick="addToFridge('${item.Item}')">Add to Fridge</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function addToFridge(item) {
+      const list = document.getElementById("fridgeList");
+      if (list.innerText === "No items yet") list.innerText = "";
+      const el = document.createElement("p");
+      el.textContent = item;
+      list.appendChild(el);
+    }
+
+    async function cookRecipe(recipeName) {
+      if (!student) return;
+      const url = `${GAS_WEBAPP_URL}?action=cookRecipe&code=${student.Code}&recipe=${encodeURIComponent(recipeName)}`;
+      const res = await fetch(url);
+      const result = await res.json();
+
+      if (result.status === "success") {
+        document.getElementById("tokenCount").innerText = result.tokensLeft;
+        window.open(result.whatsappURL, "_blank");
+      } else {
+        alert(result.message);
+      }
+    }
+
+    function showTab(tabName) {
+      document.querySelectorAll(".tabContent").forEach(t => t.classList.add("hidden"));
+      document.getElementById(tabName).classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
